@@ -1,0 +1,1537 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>AI Coin Escape</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      min-height: 100%;
+      background: #020617;
+    }
+
+    body {
+      min-height: 100vh;
+      padding: 18px 16px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      background: radial-gradient(circle at top, #1e293b 0%, #020617 70%);
+      font-family: Arial, sans-serif;
+      color: #f8fafc;
+      overflow-x: hidden;
+      overflow-y: auto;
+      touch-action: none;
+    }
+
+    .game-wrap {
+      width: min(96vw, 1300px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .top-bar {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+    }
+
+    .info-card {
+      padding: 13px 10px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 18px;
+      background: rgba(15, 23, 42, 0.78);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
+      text-align: center;
+    }
+
+    .info-card span {
+      display: block;
+      font-size: 13px;
+      color: #93c5fd;
+      margin-bottom: 6px;
+    }
+
+    .info-card strong {
+      font-size: 26px;
+      letter-spacing: 0.5px;
+    }
+
+    .effect-bar {
+      min-height: 24px;
+      text-align: center;
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+
+    .effect-bar b {
+      color: #f8fafc;
+    }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      height: clamp(610px, calc(100vh - 120px), 720px);
+      border: 2px solid rgba(148, 163, 184, 0.45);
+      border-radius: 28px;
+      overflow: hidden;
+      background:
+        linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        radial-gradient(circle at 30% 20%, rgba(59, 130, 246, 0.22), transparent 26%),
+        radial-gradient(circle at 80% 70%, rgba(239, 68, 68, 0.18), transparent 28%),
+        #0f172a;
+      background-size: 44px 44px, 44px 44px, auto, auto, auto;
+      box-shadow: 0 22px 70px rgba(0, 0, 0, 0.44);
+    }
+
+    .entity {
+      position: absolute;
+      width: var(--size);
+      height: var(--size);
+      left: 0;
+      top: 0;
+      transform: translate3d(var(--x), var(--y), 0);
+      border-radius: 50%;
+      will-change: transform;
+    }
+
+    .player {
+      --size: 36px;
+      background: radial-gradient(circle at 32% 28%, #ffffff, #38bdf8 30%, #2563eb 72%);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.85);
+      z-index: 5;
+    }
+
+    .player::after {
+      content: "";
+      position: absolute;
+      inset: 9px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.75);
+    }
+
+    .player.shielded {
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.85), 0 0 0 9px rgba(34, 197, 94, 0.28);
+    }
+
+    .monster {
+      --size: 42px;
+      background: radial-gradient(circle at 35% 30%, #fecaca, #ef4444 34%, #991b1b 78%);
+      box-shadow: 0 0 26px rgba(239, 68, 68, 0.72);
+      z-index: 3;
+    }
+
+    .monster.fast {
+      background: radial-gradient(circle at 35% 30%, #fed7aa, #f97316 34%, #9a3412 78%);
+      box-shadow: 0 0 26px rgba(249, 115, 22, 0.72);
+    }
+
+    .monster.tank {
+      --size: 48px;
+      background: radial-gradient(circle at 35% 30%, #fecaca, #dc2626 34%, #7f1d1d 78%);
+      box-shadow: 0 0 30px rgba(220, 38, 38, 0.78);
+    }
+
+    .monster::before,
+    .monster::after {
+      content: "";
+      position: absolute;
+      top: 12px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #020617;
+    }
+
+    .monster::before { left: 12px; }
+    .monster::after { right: 12px; }
+
+    .coin {
+      --size: 30px;
+      background: radial-gradient(circle at 35% 30%, #fff7ad, #facc15 45%, #ca8a04 80%);
+      box-shadow: 0 0 22px rgba(250, 204, 21, 0.75);
+      z-index: 1;
+      animation: coinPulse 0.9s infinite alternate ease-in-out;
+    }
+
+    .item {
+      --size: 32px;
+      z-index: 2;
+      animation: itemFloat 0.85s infinite alternate ease-in-out;
+    }
+
+    .item.speed {
+      background: radial-gradient(circle at 35% 28%, #ffffff, #22c55e 42%, #166534 82%);
+      box-shadow: 0 0 24px rgba(34, 197, 94, 0.8);
+    }
+
+    .item.slow {
+      background: radial-gradient(circle at 35% 28%, #ffffff, #a78bfa 42%, #5b21b6 82%);
+      box-shadow: 0 0 24px rgba(167, 139, 250, 0.8);
+    }
+
+    .item.shield {
+      background: radial-gradient(circle at 35% 28%, #ffffff, #38bdf8 42%, #0369a1 82%);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.8);
+    }
+
+    .item.bonus {
+      background: radial-gradient(circle at 35% 28%, #ffffff, #fb7185 42%, #9f1239 82%);
+      box-shadow: 0 0 24px rgba(251, 113, 133, 0.8);
+    }
+
+    .badge {
+      position: absolute;
+      left: 50%;
+      top: 18px;
+      transform: translateX(-50%);
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #e2e8f0;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 8;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .badge.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(6px);
+    }
+
+    .countdown {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(64px, 14vw, 140px);
+      font-weight: 900;
+      color: rgba(248, 250, 252, 0.95);
+      text-shadow: 0 0 34px rgba(56, 189, 248, 0.8);
+      background: rgba(2, 6, 23, 0.34);
+      z-index: 9;
+      pointer-events: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(7px);
+      z-index: 10;
+      overflow-y: auto;
+    }
+
+    .panel {
+      width: min(92%, 560px);
+      padding: 24px;
+      border-radius: 24px;
+      border: 1px solid rgba(148, 163, 184, 0.42);
+      background: rgba(15, 23, 42, 0.92);
+      text-align: center;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+    }
+
+    .panel h1 {
+      font-size: 34px;
+      margin-bottom: 6px;
+    }
+
+    .panel p {
+      line-height: 1.6;
+      color: #cbd5e1;
+      margin-bottom: 16px;
+    }
+
+    .result {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 18px 0;
+    }
+
+    .result div {
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(30, 41, 59, 0.9);
+    }
+
+    .result span {
+      display: block;
+      color: #94a3b8;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .result strong {
+      font-size: 24px;
+    }
+
+    .rank-text {
+      font-size: 42px !important;
+      letter-spacing: 1px;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px 18px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      color: white;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 12px 28px rgba(37, 99, 235, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease;
+      font-family: inherit;
+    }
+
+    button:hover {
+      filter: brightness(1.08);
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .guide {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .start-overlay-special {
+      align-items: center;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.16), transparent 30%),
+        radial-gradient(circle at 80% 75%, rgba(168, 85, 247, 0.14), transparent 28%),
+        rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(10px);
+    }
+
+    .start-panel {
+      position: relative;
+      overflow: hidden;
+      width: min(94%, 880px);
+      max-height: calc(100% - 12px);
+      padding: 18px 28px;
+      border-radius: 28px;
+      border: 1px solid rgba(103, 232, 249, 0.28);
+      background:
+        linear-gradient(180deg, rgba(15, 23, 42, 0.95), rgba(2, 6, 23, 0.94));
+      box-shadow:
+        0 28px 80px rgba(0, 0, 0, 0.5),
+        inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    }
+
+    .start-panel::before {
+      content: "";
+      position: absolute;
+      width: 280px;
+      height: 280px;
+      right: -70px;
+      top: -90px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.22), transparent 68%);
+      pointer-events: none;
+    }
+
+    .start-panel::after {
+      content: "";
+      position: absolute;
+      width: 240px;
+      height: 240px;
+      left: -90px;
+      bottom: -100px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(168, 85, 247, 0.18), transparent 68%);
+      pointer-events: none;
+    }
+
+    .start-top {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .game-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(14, 165, 233, 0.12);
+      border: 1px solid rgba(103, 232, 249, 0.25);
+      color: #67e8f9;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .game-logo {
+      margin: 0;
+      font-size: clamp(34px, 5vw, 54px);
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: 0.4px;
+      background: linear-gradient(135deg, #ffffff 10%, #67e8f9 42%, #a78bfa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 24px rgba(56, 189, 248, 0.12);
+    }
+
+    .start-subtitle {
+      max-width: 660px;
+      margin: 8px auto 0;
+      color: #cbd5e1;
+      line-height: 1.45;
+      font-size: 14px;
+    }
+
+    .start-feature-row {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin: 10px 0 12px;
+    }
+
+    .feature-chip {
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+    }
+
+    .start-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .start-section {
+      padding: 14px;
+      border-radius: 20px;
+      background: rgba(15, 23, 42, 0.66);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+
+    .start-section h3 {
+      font-size: 18px;
+      margin-bottom: 12px;
+      color: #f8fafc;
+    }
+
+    .difficulty-box {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .difficulty-btn {
+      width: 100%;
+      padding: 12px 10px;
+      border-radius: 16px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(30, 41, 59, 0.82);
+      color: #cbd5e1;
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1.35;
+      box-shadow: none;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .difficulty-btn:hover {
+      transform: translateY(-2px);
+      border-color: rgba(103, 232, 249, 0.36);
+    }
+
+    .difficulty-btn.active {
+      color: white;
+      border-color: rgba(103, 232, 249, 0.8);
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.95), rgba(37, 99, 235, 0.95));
+      box-shadow: 0 10px 26px rgba(37, 99, 235, 0.28);
+    }
+
+    .mode-note {
+      margin-top: 12px;
+      color: #94a3b8;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 14px;
+      background: rgba(30, 41, 59, 0.72);
+      color: #e2e8f0;
+      font-size: 13px;
+    }
+
+    .legend-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot-speed { background: #22c55e; box-shadow: 0 0 12px rgba(34, 197, 94, 0.65); }
+    .dot-slow { background: #a78bfa; box-shadow: 0 0 12px rgba(167, 139, 250, 0.65); }
+    .dot-shield { background: #38bdf8; box-shadow: 0 0 12px rgba(56, 189, 248, 0.65); }
+    .dot-bonus { background: #fb7185; box-shadow: 0 0 12px rgba(251, 113, 133, 0.65); }
+
+    .start-bottom {
+      position: relative;
+      z-index: 2;
+      margin-top: 8px;
+    }
+
+    .start-main-btn {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      padding: 15px 18px;
+      border: none;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #22d3ee, #2563eb);
+      color: white;
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      box-shadow: 0 16px 34px rgba(37, 99, 235, 0.34);
+    }
+
+    .start-main-btn::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -30%;
+      width: 30%;
+      height: 100%;
+      transform: skewX(-25deg);
+      background: rgba(255, 255, 255, 0.22);
+      animation: startShine 2.4s infinite;
+    }
+
+    .start-main-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .start-main-btn:active {
+      transform: scale(0.99);
+    }
+
+    .start-controls {
+      margin-top: 10px;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .start-highlight {
+      color: #67e8f9;
+      font-weight: 700;
+    }
+
+    @keyframes coinPulse {
+      from { filter: brightness(1); }
+      to { filter: brightness(1.25); }
+    }
+
+    @keyframes itemFloat {
+      from { filter: brightness(1); transform: translate3d(var(--x), var(--y), 0) scale(1); }
+      to { filter: brightness(1.25); transform: translate3d(var(--x), var(--y), 0) scale(1.08); }
+    }
+
+    @keyframes pop {
+      from {
+        transform: translate3d(0, 0, 0) scale(1);
+        opacity: 1;
+      }
+      to {
+        transform: translate3d(var(--dx), var(--dy), 0) scale(0.2);
+        opacity: 0;
+      }
+    }
+
+    @keyframes startShine {
+      0% { left: -35%; }
+      100% { left: 120%; }
+    }
+
+    .particle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #facc15;
+      pointer-events: none;
+      animation: pop 0.5s ease-out forwards;
+      z-index: 6;
+    }
+
+    @media (max-width: 900px) {
+      .top-bar {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .stage {
+        height: 620px;
+      }
+
+      .start-panel {
+        overflow-y: auto;
+      }
+
+      .start-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 620px) {
+      body {
+        padding: 10px;
+      }
+
+      .top-bar {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+
+      .info-card {
+        padding: 10px;
+      }
+
+      .info-card strong {
+        font-size: 19px;
+      }
+
+      .stage {
+        height: 720px;
+        border-radius: 22px;
+      }
+
+      .overlay {
+        padding: 12px;
+      }
+
+      .panel h1 {
+        font-size: 28px;
+      }
+
+      .difficulty-box {
+        grid-template-columns: 1fr;
+      }
+
+      .start-panel {
+        padding: 18px 14px;
+      }
+
+      .start-subtitle {
+        font-size: 14px;
+      }
+
+      .feature-chip {
+        font-size: 12px;
+      }
+
+      .guide {
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-wrap">
+    <section class="top-bar">
+      <div class="info-card"><span>점수</span><strong id="scoreText">0</strong></div>
+      <div class="info-card"><span>남은 시간</span><strong id="timeText">90</strong></div>
+      <div class="info-card"><span>라운드</span><strong id="roundText">1</strong></div>
+      <div class="info-card"><span>콤보</span><strong id="comboText">x1</strong></div>
+      <div class="info-card"><span>코인</span><strong id="coinText">0</strong></div>
+      <div class="info-card"><span>최고 점수</span><strong id="bestText">0</strong></div>
+    </section>
+
+    <div id="effectBar" class="effect-bar"></div>
+
+    <section id="stage" class="stage" aria-label="AI Coin Escape Game Area">
+      <div id="player" class="entity player"></div>
+      <div id="monstersLayer"></div>
+      <div id="coin" class="entity coin"></div>
+      <div id="item" class="entity item hidden"></div>
+      <div id="badge" class="badge">Round 1</div>
+      <div id="countdown" class="countdown hidden">3</div>
+
+      <div id="startOverlay" class="overlay start-overlay-special">
+        <div class="panel start-panel">
+          <div class="start-top">
+            <div class="game-badge">AI SURVIVAL ARCADE</div>
+            <h1 class="game-logo">AI Coin Escape</h1>
+            <p class="start-subtitle">
+              AI 몬스터를 피해 코인을 모으고, 아이템과 콤보를 활용해 최고 점수를 노려보세요.
+              시간이 지날수록 몬스터 수와 속도가 증가하는 생존형 웹 게임입니다.
+            </p>
+          </div>
+
+          <div class="start-feature-row">
+            <div class="feature-chip">90초 생존</div>
+            <div class="feature-chip">AI 추적 몬스터</div>
+            <div class="feature-chip">콤보 점수</div>
+            <div class="feature-chip">난이도 선택</div>
+            <div class="feature-chip">아이템 활용</div>
+            <div class="feature-chip">랭크 시스템</div>
+          </div>
+
+          <div class="start-grid">
+            <div class="start-section">
+              <h3>난이도 선택</h3>
+
+              <div class="difficulty-box" aria-label="난이도 선택">
+                <button class="difficulty-btn" data-difficulty="easy">
+                  Easy<br />여유롭게 시작
+                </button>
+                <button class="difficulty-btn active" data-difficulty="normal">
+                  Normal<br />기본 난이도
+                </button>
+                <button class="difficulty-btn" data-difficulty="hard">
+                  Hard<br />고득점 도전
+                </button>
+              </div>
+
+              <div class="mode-note">
+                Easy는 몬스터가 느리고 아이템이 자주 등장합니다.<br />
+                Hard는 더 어렵지만 점수 배율이 높아 높은 랭크를 노리기 좋습니다.
+              </div>
+            </div>
+
+            <div class="start-section">
+              <h3>아이템 안내</h3>
+
+              <div class="legend-grid">
+                <div class="legend-item">
+                  <span class="legend-dot dot-speed"></span>
+                  초록: 플레이어 이동 속도 증가
+                </div>
+                <div class="legend-item">
+                  <span class="legend-dot dot-slow"></span>
+                  보라: 몬스터 일시 둔화
+                </div>
+                <div class="legend-item">
+                  <span class="legend-dot dot-shield"></span>
+                  파랑: 충돌 1회 보호막
+                </div>
+                <div class="legend-item">
+                  <span class="legend-dot dot-bonus"></span>
+                  분홍: 보너스 점수 획득
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="start-bottom">
+            <button id="startBtn" class="start-main-btn">게임 시작</button>
+            <div class="start-controls">
+              <span class="start-highlight">조작:</span>
+              방향키 / WASD / 마우스 / 터치<br />
+              <span class="start-highlight">목표:</span>
+              AI 몬스터를 피해 최대한 많은 코인을 모으세요
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="endOverlay" class="overlay hidden">
+        <div class="panel">
+          <h1 id="endTitle">Game Over</h1>
+          <div class="result">
+            <div><span>최종 점수</span><strong id="finalScore">0</strong></div>
+            <div><span>랭크</span><strong id="finalRank" class="rank-text">C</strong></div>
+            <div><span>획득 코인</span><strong id="finalCoins">0</strong></div>
+            <div><span>최대 콤보</span><strong id="finalMaxCombo">x1</strong></div>
+            <div><span>도달 라운드</span><strong id="finalRound">1</strong></div>
+            <div><span>생존 시간</span><strong id="finalTime">0초</strong></div>
+            <div><span>최고 점수</span><strong id="finalBest">0</strong></div>
+            <div><span>결과</span><strong id="finalResult">실패</strong></div>
+          </div>
+          <button id="restartBtn">다시 도전</button>
+        </div>
+      </div>
+    </section>
+
+    <p class="guide">PC: 방향키 또는 WASD 이동 · 모바일/마우스: 화면을 누른 위치로 이동 · 3초 안에 코인을 연속 획득하면 콤보 증가</p>
+  </main>
+
+  <script>
+    const stage = document.getElementById("stage");
+    const playerEl = document.getElementById("player");
+    const monstersLayer = document.getElementById("monstersLayer");
+    const coinEl = document.getElementById("coin");
+    const itemEl = document.getElementById("item");
+    const badgeEl = document.getElementById("badge");
+    const countdownEl = document.getElementById("countdown");
+
+    const scoreText = document.getElementById("scoreText");
+    const timeText = document.getElementById("timeText");
+    const roundText = document.getElementById("roundText");
+    const comboText = document.getElementById("comboText");
+    const coinText = document.getElementById("coinText");
+    const bestText = document.getElementById("bestText");
+    const effectBar = document.getElementById("effectBar");
+
+    const startOverlay = document.getElementById("startOverlay");
+    const endOverlay = document.getElementById("endOverlay");
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const difficultyButtons = document.querySelectorAll(".difficulty-btn");
+
+    const endTitle = document.getElementById("endTitle");
+    const finalScore = document.getElementById("finalScore");
+    const finalRank = document.getElementById("finalRank");
+    const finalCoins = document.getElementById("finalCoins");
+    const finalMaxCombo = document.getElementById("finalMaxCombo");
+    const finalRound = document.getElementById("finalRound");
+    const finalTime = document.getElementById("finalTime");
+    const finalBest = document.getElementById("finalBest");
+    const finalResult = document.getElementById("finalResult");
+
+    const GAME_TIME = 90;
+    const ROUND_SECONDS = 30;
+    const PLAYER_SIZE = 36;
+    const MONSTER_SIZE = 42;
+    const COIN_SIZE = 30;
+    const ITEM_SIZE = 32;
+    const COMBO_LIMIT = 3;
+
+    const DIFFICULTY = {
+      easy: { label: "Easy", monsterSpeed: 0.86, scoreRate: 0.9, itemRate: 1.2, startMonsters: 1, maxMonsters: 2 },
+      normal: { label: "Normal", monsterSpeed: 1, scoreRate: 1, itemRate: 1, startMonsters: 1, maxMonsters: 3 },
+      hard: { label: "Hard", monsterSpeed: 1.15, scoreRate: 1.22, itemRate: 0.9, startMonsters: 1, maxMonsters: 4 }
+    };
+
+    const ITEM_TYPES = ["speed", "slow", "shield", "bonus"];
+    const ITEM_NAMES = {
+      speed: "속도 증가",
+      slow: "몬스터 둔화",
+      shield: "보호막",
+      bonus: "보너스 점수"
+    };
+
+    let selectedDifficulty = "normal";
+
+    let state = {
+      running: false,
+      countdownRunning: false,
+      score: 0,
+      coins: 0,
+      round: 1,
+      remainingTime: GAME_TIME,
+      survivedTime: 0,
+      combo: 1,
+      maxCombo: 1,
+      comboTimer: 0,
+      player: { x: 80, y: 80, baseSpeed: 290, speed: 290 },
+      monsters: [],
+      coin: { x: 300, y: 160 },
+      item: { x: 0, y: 0, type: null, active: false, spawnTimer: 8, lifeTimer: 0 },
+      effects: { speed: 0, slow: 0, shield: 0 },
+      keys: new Set(),
+      pointerTarget: null,
+      lastTime: 0,
+      animationId: null,
+      audioReady: false,
+      audioContext: null
+    };
+
+    let bestScore = Number(localStorage.getItem("aiCoinEscapeBest") || 0);
+    bestText.textContent = bestScore;
+
+    function getConfig() {
+      return DIFFICULTY[selectedDifficulty];
+    }
+
+    function getBounds() {
+      const rect = stage.getBoundingClientRect();
+      return { width: rect.width, height: rect.height };
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function distance(a, b) {
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      return Math.hypot(dx, dy);
+    }
+
+    function randomPosition(size, avoidPosition = null, minDistance = 120) {
+      const bounds = getBounds();
+      let pos;
+      let tries = 0;
+
+      do {
+        pos = {
+          x: Math.random() * Math.max(1, bounds.width - size),
+          y: Math.random() * Math.max(1, bounds.height - size)
+        };
+        tries += 1;
+      } while (
+        avoidPosition &&
+        distance(pos, avoidPosition) < minDistance &&
+        tries < 80
+      );
+
+      return pos;
+    }
+
+    function setEntityPosition(el, x, y) {
+      el.style.setProperty("--x", `${x}px`);
+      el.style.setProperty("--y", `${y}px`);
+    }
+
+    function getRank(score) {
+      const config = getConfig();
+      const normalized = score / config.scoreRate;
+      if (normalized >= 8200) return "S";
+      if (normalized >= 6200) return "A";
+      if (normalized >= 4200) return "B";
+      if (normalized >= 2400) return "C";
+      return "D";
+    }
+
+    function getActiveEffectText() {
+      const effects = [];
+      if (state.effects.speed > 0) effects.push(`속도 증가 <b>${state.effects.speed.toFixed(1)}초</b>`);
+      if (state.effects.slow > 0) effects.push(`몬스터 둔화 <b>${state.effects.slow.toFixed(1)}초</b>`);
+      if (state.effects.shield > 0) effects.push(`<b>보호막 ON</b>`);
+      if (state.combo > 1 && state.comboTimer > 0) effects.push(`콤보 유지 <b>${state.comboTimer.toFixed(1)}초</b>`);
+      return effects.join(" · ");
+    }
+
+    function updateVisuals() {
+      setEntityPosition(playerEl, state.player.x, state.player.y);
+      setEntityPosition(coinEl, state.coin.x, state.coin.y);
+
+      state.monsters.forEach((monster) => {
+        setEntityPosition(monster.el, monster.x, monster.y);
+      });
+
+      if (state.item.active) {
+        setEntityPosition(itemEl, state.item.x, state.item.y);
+        itemEl.className = `entity item ${state.item.type}`;
+      } else {
+        itemEl.className = "entity item hidden";
+      }
+
+      playerEl.classList.toggle("shielded", state.effects.shield > 0);
+
+      scoreText.textContent = state.score;
+      timeText.textContent = Math.ceil(state.remainingTime);
+      roundText.textContent = state.round;
+      comboText.textContent = `x${state.combo}`;
+      coinText.textContent = state.coins;
+      bestText.textContent = bestScore;
+      effectBar.innerHTML = getActiveEffectText();
+    }
+
+    function initAudio() {
+      if (state.audioReady) return;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      state.audioContext = new AudioContext();
+      state.audioReady = true;
+    }
+
+    function playSound(type) {
+      if (!state.audioReady || !state.audioContext) return;
+
+      const ctx = state.audioContext;
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      const settings = {
+        coin: { start: 720, end: 1180, duration: 0.11, volume: 0.045, wave: "triangle" },
+        combo: { start: 900, end: 1320, duration: 0.13, volume: 0.055, wave: "triangle" },
+        item: { start: 500, end: 920, duration: 0.16, volume: 0.055, wave: "square" },
+        shield: { start: 260, end: 760, duration: 0.2, volume: 0.055, wave: "sine" },
+        hit: { start: 180, end: 55, duration: 0.28, volume: 0.07, wave: "sawtooth" },
+        start: { start: 420, end: 680, duration: 0.13, volume: 0.045, wave: "sine" },
+        clear: { start: 520, end: 940, duration: 0.24, volume: 0.055, wave: "triangle" },
+        round: { start: 360, end: 840, duration: 0.18, volume: 0.055, wave: "triangle" },
+        count: { start: 340, end: 520, duration: 0.12, volume: 0.04, wave: "sine" }
+      }[type];
+
+      if (!settings) return;
+
+      oscillator.type = settings.wave;
+      oscillator.frequency.setValueAtTime(settings.start, ctx.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(settings.end, ctx.currentTime + settings.duration);
+
+      gain.gain.setValueAtTime(settings.volume, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + settings.duration);
+
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start();
+      oscillator.stop(ctx.currentTime + settings.duration);
+    }
+
+    function showBadge(text) {
+      badgeEl.textContent = text;
+      badgeEl.classList.add("show");
+      clearTimeout(showBadge.timer);
+      showBadge.timer = setTimeout(() => badgeEl.classList.remove("show"), 1200);
+    }
+
+    function createParticles(x, y, color = "#facc15") {
+      for (let i = 0; i < 12; i += 1) {
+        const particle = document.createElement("div");
+        particle.className = "particle";
+        particle.style.left = `${x}px`;
+        particle.style.top = `${y}px`;
+        particle.style.background = color;
+        particle.style.setProperty("--dx", `${(Math.random() - 0.5) * 100}px`);
+        particle.style.setProperty("--dy", `${(Math.random() - 0.5) * 100}px`);
+        stage.appendChild(particle);
+        setTimeout(() => particle.remove(), 520);
+      }
+    }
+
+    function clearMonsters() {
+      monstersLayer.innerHTML = "";
+      state.monsters = [];
+    }
+
+    function addMonster(type = "normal") {
+      const config = getConfig();
+      const size = type === "tank" ? 48 : MONSTER_SIZE;
+      const pos = randomPosition(size, state.player, 240);
+      const el = document.createElement("div");
+      el.className = `entity monster ${type === "normal" ? "" : type}`;
+      monstersLayer.appendChild(el);
+
+      const speedMap = {
+        normal: 145,
+        fast: 170,
+        tank: 118
+      };
+
+      const monster = {
+        x: pos.x,
+        y: pos.y,
+        size,
+        type,
+        baseSpeed: speedMap[type] * config.monsterSpeed,
+        el
+      };
+
+      state.monsters.push(monster);
+      setEntityPosition(el, monster.x, monster.y);
+    }
+
+    function getMonsterTypeForRound() {
+      if (state.round >= 3 && Math.random() < 0.45) return "fast";
+      if (state.round >= 3 && Math.random() < 0.2) return "tank";
+      if (state.round >= 2 && Math.random() < 0.35) return "fast";
+      return "normal";
+    }
+
+    function setupStartState() {
+      const bounds = getBounds();
+      const config = getConfig();
+
+      state.running = false;
+      state.countdownRunning = false;
+      state.score = 0;
+      state.coins = 0;
+      state.round = 1;
+      state.remainingTime = GAME_TIME;
+      state.survivedTime = 0;
+      state.combo = 1;
+      state.maxCombo = 1;
+      state.comboTimer = 0;
+      state.keys.clear();
+      state.pointerTarget = null;
+      state.lastTime = performance.now();
+
+      state.player.x = bounds.width * 0.16;
+      state.player.y = bounds.height * 0.5 - PLAYER_SIZE / 2;
+      state.player.baseSpeed = selectedDifficulty === "easy" ? 305 : 290;
+      state.player.speed = state.player.baseSpeed;
+
+      state.effects.speed = 0;
+      state.effects.slow = 0;
+      state.effects.shield = 0;
+
+      state.item.active = false;
+      state.item.spawnTimer = 7 / config.itemRate;
+      state.item.lifeTimer = 0;
+      state.item.type = null;
+
+      state.coin = randomPosition(COIN_SIZE, state.player, 160);
+      clearMonsters();
+      for (let i = 0; i < config.startMonsters; i += 1) addMonster("normal");
+
+      updateVisuals();
+    }
+
+    function startCountdown() {
+      setupStartState();
+      startOverlay.classList.add("hidden");
+      endOverlay.classList.add("hidden");
+      countdownEl.classList.remove("hidden");
+      state.countdownRunning = true;
+
+      const steps = ["3", "2", "1", "START"];
+      let index = 0;
+      countdownEl.textContent = steps[index];
+      playSound("count");
+
+      clearInterval(startCountdown.timer);
+      startCountdown.timer = setInterval(() => {
+        index += 1;
+        if (index < steps.length) {
+          countdownEl.textContent = steps[index];
+          playSound(index === steps.length - 1 ? "start" : "count");
+          return;
+        }
+
+        clearInterval(startCountdown.timer);
+        countdownEl.classList.add("hidden");
+        state.countdownRunning = false;
+        state.running = true;
+        state.lastTime = performance.now();
+        showBadge(`${getConfig().label} · Round 1`);
+        cancelAnimationFrame(state.animationId);
+        state.animationId = requestAnimationFrame(gameLoop);
+      }, 720);
+    }
+
+    function endGame(reason) {
+      state.running = false;
+      state.countdownRunning = false;
+      cancelAnimationFrame(state.animationId);
+      clearInterval(startCountdown.timer);
+      countdownEl.classList.add("hidden");
+
+      if (state.score > bestScore) {
+        bestScore = state.score;
+        localStorage.setItem("aiCoinEscapeBest", String(bestScore));
+      }
+
+      endTitle.textContent = reason === "clear" ? "Clear!" : "Game Over";
+      finalScore.textContent = state.score;
+      finalRank.textContent = getRank(state.score);
+      finalCoins.textContent = state.coins;
+      finalMaxCombo.textContent = `x${state.maxCombo}`;
+      finalRound.textContent = state.round;
+      finalTime.textContent = `${Math.floor(state.survivedTime)}초`;
+      finalBest.textContent = bestScore;
+      finalResult.textContent = reason === "clear" ? "성공" : "실패";
+      endOverlay.classList.remove("hidden");
+
+      playSound(reason === "clear" ? "clear" : "hit");
+      updateVisuals();
+    }
+
+    function updateRound() {
+      const config = getConfig();
+      const newRound = Math.min(3, Math.floor(state.survivedTime / ROUND_SECONDS) + 1);
+      if (newRound !== state.round) {
+        state.round = newRound;
+        state.score += Math.floor(150 * config.scoreRate);
+
+        const targetMonsterCount = Math.min(config.maxMonsters, config.startMonsters + state.round - 1);
+        while (state.monsters.length < targetMonsterCount) {
+          addMonster(getMonsterTypeForRound());
+        }
+
+        showBadge(`Round ${state.round} · 몬스터 ${state.monsters.length}마리`);
+        playSound("round");
+      }
+    }
+
+    function updateEffects(dt) {
+      state.effects.speed = Math.max(0, state.effects.speed - dt);
+      state.effects.slow = Math.max(0, state.effects.slow - dt);
+      state.comboTimer = Math.max(0, state.comboTimer - dt);
+
+      if (state.comboTimer <= 0) {
+        state.combo = 1;
+      }
+
+      state.player.speed = state.player.baseSpeed + (state.effects.speed > 0 ? 95 : 0);
+    }
+
+    function updatePlayer(dt) {
+      const bounds = getBounds();
+      let dx = 0;
+      let dy = 0;
+
+      if (state.keys.has("ArrowUp") || state.keys.has("w")) dy -= 1;
+      if (state.keys.has("ArrowDown") || state.keys.has("s")) dy += 1;
+      if (state.keys.has("ArrowLeft") || state.keys.has("a")) dx -= 1;
+      if (state.keys.has("ArrowRight") || state.keys.has("d")) dx += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        const len = Math.hypot(dx, dy);
+        state.player.x += (dx / len) * state.player.speed * dt;
+        state.player.y += (dy / len) * state.player.speed * dt;
+        state.pointerTarget = null;
+      } else if (state.pointerTarget) {
+        const center = {
+          x: state.player.x + PLAYER_SIZE / 2,
+          y: state.player.y + PLAYER_SIZE / 2
+        };
+        const tx = state.pointerTarget.x - center.x;
+        const ty = state.pointerTarget.y - center.y;
+        const len = Math.hypot(tx, ty);
+
+        if (len > 5) {
+          const move = Math.min(state.player.speed * dt, len);
+          state.player.x += (tx / len) * move;
+          state.player.y += (ty / len) * move;
+        }
+      }
+
+      state.player.x = clamp(state.player.x, 0, bounds.width - PLAYER_SIZE);
+      state.player.y = clamp(state.player.y, 0, bounds.height - PLAYER_SIZE);
+    }
+
+    function updateMonsters(dt) {
+      const bounds = getBounds();
+      const playerCenter = {
+        x: state.player.x + PLAYER_SIZE / 2,
+        y: state.player.y + PLAYER_SIZE / 2
+      };
+
+      state.monsters.forEach((monster, index) => {
+        const monsterCenter = {
+          x: monster.x + monster.size / 2,
+          y: monster.y + monster.size / 2
+        };
+
+        let dx = playerCenter.x - monsterCenter.x;
+        let dy = playerCenter.y - monsterCenter.y;
+
+        const wobble = Math.sin(state.survivedTime * 2.2 + index * 1.7) * 0.18;
+        const rotatedDx = dx * Math.cos(wobble) - dy * Math.sin(wobble);
+        const rotatedDy = dx * Math.sin(wobble) + dy * Math.cos(wobble);
+
+        dx = rotatedDx;
+        dy = rotatedDy;
+
+        const len = Math.hypot(dx, dy) || 1;
+        const difficultyBonus = Math.min(135, state.survivedTime * 0.78 + state.coins * 2.7 + (state.round - 1) * 22);
+        const slowPenalty = state.effects.slow > 0 ? 75 : 0;
+        const currentSpeed = Math.max(90, monster.baseSpeed + difficultyBonus - slowPenalty);
+
+        monster.x += (dx / len) * currentSpeed * dt;
+        monster.y += (dy / len) * currentSpeed * dt;
+
+        monster.x = clamp(monster.x, 0, bounds.width - monster.size);
+        monster.y = clamp(monster.y, 0, bounds.height - monster.size);
+      });
+    }
+
+    function spawnItem() {
+      const type = ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];
+      const pos = randomPosition(ITEM_SIZE, state.player, 140);
+      state.item.x = pos.x;
+      state.item.y = pos.y;
+      state.item.type = type;
+      state.item.active = true;
+      state.item.lifeTimer = 6.5;
+      showBadge(`${ITEM_NAMES[type]} 등장`);
+    }
+
+    function updateItem(dt) {
+      const config = getConfig();
+      if (state.item.active) {
+        state.item.lifeTimer -= dt;
+        if (state.item.lifeTimer <= 0) {
+          state.item.active = false;
+          state.item.spawnTimer = Math.max(4.2, (8 - state.round * 0.8 + Math.random() * 2) / config.itemRate);
+        }
+        return;
+      }
+
+      state.item.spawnTimer -= dt;
+      if (state.item.spawnTimer <= 0) {
+        spawnItem();
+      }
+    }
+
+    function applyItem(type) {
+      const config = getConfig();
+      if (type === "speed") {
+        state.effects.speed = 5.2;
+        state.score += Math.floor(80 * config.scoreRate);
+      }
+
+      if (type === "slow") {
+        state.effects.slow = 5.2;
+        state.score += Math.floor(80 * config.scoreRate);
+      }
+
+      if (type === "shield") {
+        state.effects.shield = 1;
+        state.score += Math.floor(60 * config.scoreRate);
+      }
+
+      if (type === "bonus") {
+        state.score += Math.floor((450 + state.round * 100) * config.scoreRate);
+      }
+
+      playSound(type === "shield" ? "shield" : "item");
+      showBadge(`${ITEM_NAMES[type]} 획득`);
+      createParticles(state.item.x + ITEM_SIZE / 2, state.item.y + ITEM_SIZE / 2, "#93c5fd");
+    }
+
+    function collectCoin() {
+      const config = getConfig();
+
+      if (state.comboTimer > 0) {
+        state.combo = Math.min(8, state.combo + 1);
+      } else {
+        state.combo = 1;
+      }
+
+      state.comboTimer = COMBO_LIMIT;
+      state.maxCombo = Math.max(state.maxCombo, state.combo);
+
+      const baseScore = 100 + Math.max(0, Math.ceil(state.remainingTime)) + state.round * 25;
+      const comboScore = Math.floor(baseScore * state.combo * config.scoreRate);
+
+      state.coins += 1;
+      state.score += comboScore;
+
+      createParticles(state.coin.x + COIN_SIZE / 2, state.coin.y + COIN_SIZE / 2, state.combo >= 3 ? "#f97316" : "#facc15");
+      playSound(state.combo >= 3 ? "combo" : "coin");
+      showBadge(state.combo >= 3 ? `Combo x${state.combo}! +${comboScore}` : `+${comboScore}`);
+      state.coin = randomPosition(COIN_SIZE, state.player, 120);
+    }
+
+    function pushMonstersAway() {
+      const bounds = getBounds();
+      state.monsters.forEach((monster) => {
+        monster.x = clamp(bounds.width - monster.x - monster.size, 0, bounds.width - monster.size);
+        monster.y = clamp(bounds.height - monster.y - monster.size, 0, bounds.height - monster.size);
+      });
+    }
+
+    function checkCollisions() {
+      const playerCenter = {
+        x: state.player.x + PLAYER_SIZE / 2,
+        y: state.player.y + PLAYER_SIZE / 2
+      };
+      const coinCenter = {
+        x: state.coin.x + COIN_SIZE / 2,
+        y: state.coin.y + COIN_SIZE / 2
+      };
+
+      if (distance(playerCenter, coinCenter) < (PLAYER_SIZE + COIN_SIZE) * 0.48) {
+        collectCoin();
+      }
+
+      if (state.item.active) {
+        const itemCenter = {
+          x: state.item.x + ITEM_SIZE / 2,
+          y: state.item.y + ITEM_SIZE / 2
+        };
+
+        if (distance(playerCenter, itemCenter) < (PLAYER_SIZE + ITEM_SIZE) * 0.48) {
+          const type = state.item.type;
+          state.item.active = false;
+          state.item.spawnTimer = Math.max(4.2, (8 - state.round * 0.8 + Math.random() * 2) / getConfig().itemRate);
+          applyItem(type);
+        }
+      }
+
+      for (const monster of state.monsters) {
+        const monsterCenter = {
+          x: monster.x + monster.size / 2,
+          y: monster.y + monster.size / 2
+        };
+
+        if (distance(playerCenter, monsterCenter) < (PLAYER_SIZE + monster.size) * 0.43) {
+          if (state.effects.shield > 0) {
+            state.effects.shield = 0;
+            state.score += Math.floor(120 * getConfig().scoreRate);
+            pushMonstersAway();
+            showBadge("보호막으로 생존");
+            playSound("shield");
+            return;
+          }
+
+          endGame("hit");
+          return;
+        }
+      }
+    }
+
+    function gameLoop(now) {
+      if (!state.running) return;
+
+      const dt = Math.min(0.033, (now - state.lastTime) / 1000);
+      state.lastTime = now;
+
+      state.remainingTime -= dt;
+      state.survivedTime += dt;
+      state.score = Math.max(
+        state.score,
+        Math.floor((state.survivedTime * 10 + state.coins * 100 + (state.round - 1) * 150) * getConfig().scoreRate)
+      );
+
+      updateRound();
+      updateEffects(dt);
+      updatePlayer(dt);
+      updateMonsters(dt);
+      updateItem(dt);
+      checkCollisions();
+
+      if (state.remainingTime <= 0 && state.running) {
+        state.remainingTime = 0;
+        state.score += Math.floor((700 + state.round * 150 + state.maxCombo * 70) * getConfig().scoreRate);
+        endGame("clear");
+        return;
+      }
+
+      updateVisuals();
+      state.animationId = requestAnimationFrame(gameLoop);
+    }
+
+    function getStagePoint(event) {
+      const rect = stage.getBoundingClientRect();
+      const clientX = event.touches ? event.touches[0].clientX : event.clientX;
+      const clientY = event.touches ? event.touches[0].clientY : event.clientY;
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      };
+    }
+
+    difficultyButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        selectedDifficulty = button.dataset.difficulty;
+        difficultyButtons.forEach((btn) => btn.classList.remove("active"));
+        button.classList.add("active");
+      });
+    });
+
+    window.addEventListener("keydown", (event) => {
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      const moveKeys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d"];
+
+      if (moveKeys.includes(key)) {
+        event.preventDefault();
+        state.keys.add(key);
+      }
+
+      if (!state.running && !state.countdownRunning && (event.key === "Enter" || event.key === " ")) {
+        initAudio();
+        startCountdown();
+      }
+    });
+
+    window.addEventListener("keyup", (event) => {
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      state.keys.delete(key);
+    });
+
+    stage.addEventListener("pointerdown", (event) => {
+      if (!state.running) return;
+      stage.setPointerCapture(event.pointerId);
+      state.pointerTarget = getStagePoint(event);
+    });
+
+    stage.addEventListener("pointermove", (event) => {
+      if (!state.running) return;
+      if (event.buttons || event.pointerType === "touch") {
+        state.pointerTarget = getStagePoint(event);
+      }
+    });
+
+    stage.addEventListener("touchstart", (event) => event.preventDefault(), { passive: false });
+    stage.addEventListener("touchmove", (event) => event.preventDefault(), { passive: false });
+
+    startBtn.addEventListener("click", () => {
+      initAudio();
+      startCountdown();
+    });
+
+    restartBtn.addEventListener("click", () => {
+      initAudio();
+      startCountdown();
+    });
+
+    window.addEventListener("resize", () => {
+      if (!state.running && !state.countdownRunning) {
+        updateVisuals();
+        return;
+      }
+
+      const bounds = getBounds();
+      state.player.x = clamp(state.player.x, 0, bounds.width - PLAYER_SIZE);
+      state.player.y = clamp(state.player.y, 0, bounds.height - PLAYER_SIZE);
+      state.monsters.forEach((monster) => {
+        monster.x = clamp(monster.x, 0, bounds.width - monster.size);
+        monster.y = clamp(monster.y, 0, bounds.height - monster.size);
+      });
+      state.coin.x = clamp(state.coin.x, 0, bounds.width - COIN_SIZE);
+      state.coin.y = clamp(state.coin.y, 0, bounds.height - COIN_SIZE);
+      state.item.x = clamp(state.item.x, 0, bounds.width - ITEM_SIZE);
+      state.item.y = clamp(state.item.y, 0, bounds.height - ITEM_SIZE);
+      updateVisuals();
+    });
+
+    setupStartState();
+  </script>
+</body>
+</html>
